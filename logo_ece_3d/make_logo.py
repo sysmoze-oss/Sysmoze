@@ -1,4 +1,4 @@
-"""Logo e.c.e. (lettrage rond du logo ECE, incline, traversant un anneau) -> STL. Unites : mm."""
+"""Logo e.c.e. (lettrage rond du logo ECE, incline, sur socle au contour des lettres) -> STL. Unites : mm."""
 import math
 from shapely.geometry import Point, LineString
 from shapely.ops import unary_union
@@ -9,10 +9,9 @@ R, S = 14.0, 5.0            # lettres : rayon (axe du trait) et epaisseur du tra
 STEP = 37.0                 # entraxe des lettres
 OPEN = 42                   # demi-ouverture des lettres a droite (degres)
 DOT_R = 2.4                 # rayon des points
-R_OUT, RING_W = 46.0, 7.0   # anneau
 SHEAR = 0.16                # inclinaison (italique)
 OUTLINE = 3.5               # debord du socle autour des lettres
-Z_BASE, Z_RING, Z_TEXT = 2.0, 3.5, 5.5   # hauteurs : socle, anneau, lettres
+Z_BASE, Z_TEXT = 2.0, 5.0   # hauteurs : socle, lettres
 
 def arc(cx):
     pts = [(cx + R * math.cos(math.radians(a)), R * math.sin(math.radians(a)))
@@ -28,15 +27,14 @@ def letter(cx, bar):
 text = unary_union([letter(-STEP, True), letter(0, False), letter(STEP, True)])
 text = affinity.translate(text, -(text.bounds[0] + text.bounds[2]) / 2, 0)
 text = affinity.affine_transform(text, [1, SHEAR, 0, 1, 0, 0])
-ring = Point(0, 0).buffer(R_OUT, 128).difference(Point(0, 0).buffer(R_OUT - RING_W, 128))
-base = unary_union([text.buffer(OUTLINE, 16), ring])
+base = text.buffer(OUTLINE, 16)
 assert base.geom_type == "Polygon", "le logo n'est pas d'un seul tenant"
 
 def extrude(geom, z):
     polys = [geom] if geom.geom_type == "Polygon" else list(geom.geoms)
     return [trimesh.creation.extrude_polygon(p, z) for p in polys]
 
-mesh = trimesh.boolean.union(extrude(base, Z_BASE) + extrude(ring, Z_RING) + extrude(text, Z_TEXT),
+mesh = trimesh.boolean.union(extrude(base, Z_BASE) + extrude(text, Z_TEXT),
                              engine="manifold")
 assert mesh.is_watertight and mesh.body_count == 1
 mesh.export(__file__.replace("make_logo.py", "logo_ECE.stl"))
@@ -55,8 +53,8 @@ def patch(g, **k):
             pts = list(r.coords); v += pts
             c += [Path.MOVETO] + [Path.LINETO] * (len(pts) - 2) + [Path.CLOSEPOLY]
         ax.add_patch(PathPatch(Path(v, c), **k))
-fig, ax = plt.subplots(figsize=(6, 5))
-patch(base, fc="#0f2f6b", ec="none"); patch(ring, fc="#3a62b5", ec="none")
+fig, ax = plt.subplots(figsize=(6, 3))
+patch(base, fc="#0f2f6b", ec="none")
 patch(text, fc="white", ec="#9aa7c2", lw=1)
-ax.set_xlim(-68, 68); ax.set_ylim(-55, 55); ax.set_aspect("equal"); ax.axis("off")
+ax.set_xlim(-68, 68); ax.set_ylim(-30, 30); ax.set_aspect("equal"); ax.axis("off")
 fig.savefig(__file__.replace("make_logo.py", "apercu.png"), dpi=120, bbox_inches="tight")
